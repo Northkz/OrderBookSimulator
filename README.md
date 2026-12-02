@@ -77,6 +77,25 @@ and a quantity amend that does not go down. This was added during the testing of
 - Amend quantity down: O(1). The order keeps its place in the queue.
 - Amend price: a cancel followed by a new placement, so the order loses time priority
 
+
+### Possible enhancements
+- **O(1) insert into an existing price level.**
+  Placing a limit order currently costs O(log P) (P = number of price levels), because the price level is looked up in the `TreeMap`.
+  This could be O(1) when the price level already exists: keep an extra `HashMap<Long, PriceLevelList>` (price -> level) and look the level up there instead of in the `TreeMap`.
+  *Why not implemented:* the `TreeMap` and the `HashMap` would then have to stay in sync on every change (level created, level removed).
+  If an update fails halfway (e.g. an error after one map is updated but before the other), the order book becomes inconsistent, which is a serious risk for an exchange.
+  I kept the simpler single-map version, but the change itself is small and easy to implement.
+- **No autoboxing.**
+  `TreeMap<Long, ...>` and `HashMap<Long, ...>` box every `long` key into a `Long` object, which creates garbage and slows things down.
+  Primitive collections (e.g. fastutil or Eclipse Collections) would avoid this.
+  *Why not implemented:* it adds an external dependency and extra complexity, and I was advised that it is unnecessary for this project.
+- **Low-latency garbage collector.**
+  The project runs with the JVM's default GC (G1), which can pause the application for longer during garbage collection.
+  A low-pause collector such as ZGC (`-XX:+UseZGC`, available in Java 17) would keep these pauses short, which matters for matching latency.
+  *Why not implemented:* choosing and tuning a GC properly needs benchmarking and adds complexity, which is out of scope for this project.
+  Switching itself is easy: one JVM flag, e.g. `applicationDefaultJvmArgs = ['-XX:+UseZGC']` in `build.gradle`.
+
+
 ## 3. Build and run
 
 Requirements: JDK 17+. 
